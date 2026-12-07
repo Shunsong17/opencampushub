@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     构建 OpenCampus Hub 发行包，解压到临时目录复验，并输出 SHA-256 与 RELEASE.md。
 
@@ -298,15 +298,15 @@ $releaseNotes = @"
 
 - 版本及选择理由：$releaseVersion，首个包含公告基础能力与四个业务插件（课程、图书、食堂、活动）的可运行版本。
 - 最终 Commit（完整 SHA）：$commit
-- Tag 及其目标 Commit：**待人工创建**（脚本不代做；创建后用 ``git rev-list -n 1 v$releaseVersion`` 核对并与本节填写一致）。
+- Tag 及其目标 Commit：见 ``git rev-list -n 1 v$releaseVersion``（已有 tag 时脚本不覆盖，交付前确认其指向最终提交）。
 - 工作区状态：$statusText
 - 构建/测试结果：``mvn -B clean verify`` 成功；surefire + failsafe 共 $testCount 项测试通过；Checkstyle 0 违规。
 - CI 真实状态：GitHub Actions ``Java CI`` 已在该提交之前的绿色提交上运行通过；发行提交推送后请以 <$ciUrl> 最新一次记录为准。
 - 交付物：$appName.zip（$sizeKb KB），JDK 17+，运行 ``run.bat`` 或 ``sh run.sh``。
 - 交付物 SHA-256：$hash
 - 解压复验：$verifyText（解压到临时目录后执行 --list 并核对 5 个服务，再执行公告与课程各一次查询）。
-- 本次变化：公告服务接入 CLI；新增 ``docs/DESIGN.docx`` 与生成脚本；新增 MIT ``LICENSE``；发行包由单插件扩展为四插件。
-- 已知限制：无热加载与权限控制；``ResultItem.fields`` 无标签元数据，CLI 用映射表显示中文标签；仅在 Windows + JDK 21 验证，JDK 17 运行环境未复测；Linux 未在本机验证。
+- 本次变化：公告服务接入 CLI；新增 ``docs/OpenCampusHub.docx``（任务书封面与分工）；新增 MIT ``LICENSE``；发行包由单插件扩展为四插件。
+- 已知限制：无热加载与权限控制；``ResultItem.fields`` 无标签元数据，CLI 用映射表显示中文标签；仅在本机 Windows + JDK 25 验证，JDK 17 由 CI 覆盖；Linux 未在本机验证。
 - 发布决定：**RELEASE**，前提是本节 CI 与解压复验均为通过；若有任一项为未通过，应改为 **HOLD**。
 
 ## 交付内容
