@@ -47,7 +47,7 @@
 
 | 已完成（main） | 待完成 |
 |---|---|
-| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置、发布脚本、`docs/DESIGN.docx`、`LICENSE`（MIT） | GitHub 上的真实 CI 运行记录、最终 Tag、`release/RELEASE.md` 与发行 ZIP |
+| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置与运行记录、发布脚本、`docs/DESIGN.docx`、`LICENSE`（MIT） | 最终 Tag、`release/RELEASE.md` 与发行 ZIP |
 
 公告服务的接入已在 `main` 完成：`Main.registerBuiltinServices` 注册 `announcement_query`，默认配置 `announcement.enabled=true`，`--list` 可见、`--query announcement_query keyword=图书馆` 可查（见 `MainBuiltinServiceTest` 的 5 项测试）。
 下文保留 main 的状态、贡献和审查记录。
@@ -228,9 +228,9 @@ JDK 21.0.12.1 下完成完整 `clean verify`：5 个模块成功，126 项测试
 
 **Checkstyle**：`checkstyle.xml` 在根目录，绑定在 `validate` 阶段，`mvn clean verify` 与 `mvn checkstyle:check` 都会检查；范围为各模块 `src/main/java`，测试源码不参与。规则只收录误报少的项：行尾换行、行宽 120、Tab、行尾空白、通配导入/多余导入/未使用导入、必须写花括号、一行一条语句、空白与空行等。当前 0 违规。修复过程中给 `campus-api` 的 8 个文件补了缺失的文件末尾换行（纯空白改动，无语义变化）。
 
-**CI**：`.github/workflows/ci.yml` 已提交，在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。**目前没有任何真实运行记录，不得声称 CI 已通过**；首次推送后用实际运行链接替换本句。
+**CI**：`.github/workflows/ci.yml` 在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。最近一次记录（commit `6f504bc`，Java CI #11）成功，耗时约 23 秒：<https://github.com/Shunsong17/opencampushub/actions/runs/47768263287>。发行提交推送后以 Actions 页面最新一次绿色运行为准。
 
-**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。当前结论仍为 `HOLD`：公告服务已接入并可演示（`--list` 出现 `announcement_query`，`--query announcement_query keyword=图书馆` 返回 A002），设计文档与 LICENSE 已完成，但真实 CI 运行记录、最终 Tag 与发行 ZIP 尚未完成。
+**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`（四个插件）、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 并核对 5 个服务、执行公告与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。发布结论以 `release/RELEASE.md` 为准：CI 与解压复验同时通过才记 `RELEASE`，否则记 `HOLD`。
 
 ## 5. 协作
 
