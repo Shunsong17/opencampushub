@@ -5,11 +5,12 @@
 - 仓库：<https://github.com/Shunsong17/opencampushub>
 - 系统设计文档：[docs/OpenCampusHub.docx](docs/OpenCampusHub.docx)
 - 公共契约补充：[docs/api-contract.md](docs/api-contract.md)
+- 许可证：[LICENSE](LICENSE)（MIT）
 - 交付物与运行记录（仓库外）：`../release/RELEASE.md`
 
 ## 用户、场景与范围
 
-**用户**：在校学生（查课表、查馆藏、查食堂菜单、查讲座）、教职工与辅导员（查课程安排和公告）、课程验收者（用可重复的命令核对功能与错误行为）。
+**用户**：在校学生（查课表、查馆藏、查食堂菜单、查讲座、看公告）、教职工与辅导员（查课程安排和公告）、课程验收者（用可重复的命令核对功能与错误行为）。
 
 **核心场景**：学生在终端启动 OpenCampus Hub，查看已启用的服务目录，选择课程查询并输入课程名，得到时间、地点与教师；把新的插件 JAR 放进插件目录并启用后，同一个入口就能查询图书、食堂或活动，而核心源码没有改动。
 
@@ -17,17 +18,17 @@
 
 **已实现的基础能力与扩展能力**：
 
-| 能力 | 形态 | 服务 ID |
-|---|---|---|
-| 公告查询 | 核心内置（代码已合入，尚未在 `Main` 注册） | `announcement_query` |
-| 课程查询 | 独立插件 | `course_query` |
-| 图书查询 | 独立插件 | `library_query` |
-| 食堂查询 | 独立插件 | `canteen_query` |
-| 活动查询 | 独立插件 | `activity_query` |
+| 能力 | 形态 | 服务 ID | 默认状态 |
+|---|---|---|---|
+| 公告查询 | 核心内置 | `announcement_query` | 启用 |
+| 课程查询 | 独立插件 | `course_query` | 禁用 |
+| 图书查询 | 独立插件 | `library_query` | 禁用 |
+| 食堂查询 | 独立插件 | `canteen_query` | 禁用 |
+| 活动查询 | 独立插件 | `activity_query` | 禁用 |
+
+公告服务默认启用，不依赖插件目录；四个查询插件需要构建 JAR、放入插件目录并在配置中启用。
 
 **明确不做**：登录与权限、真实教务/图书馆/一卡通接口、数据库、Web 与移动端、插件市场、热加载、跨进程插件、多版本兼容框架。
-
-**当前状态（如实说明）**：四个插件已接入并可用；公告服务已合入源码、通过 38 项测试，但 `Main.registerBuiltinServices` 仍是空实现，因此 `--list` 暂不显示 `announcement_query`。接入点、配置别名与测试均已就绪，补一行注册即可生效，详见[已知限制](#许可与已知限制)。
 
 ## 快速开始
 
@@ -39,7 +40,7 @@
 mvn clean verify
 ```
 
-预期输出 `BUILD SUCCESS`，8 个 reactor 模块，**162 项测试**通过，Checkstyle 0 违规。
+预期输出 `BUILD SUCCESS`，8 个 reactor 模块，**167 项测试**通过，Checkstyle 0 违规。
 
 准备插件目录与本地配置（运行产物，不入库）：
 
@@ -60,10 +61,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1 list
 java -cp "campus-core/target/campus-core-0.1.0-SNAPSHOT.jar;campus-api/target/campus-api-0.1.0-SNAPSHOT.jar" com.opencampus.core.Main
 ```
 
-四组可直接复现的查询：
+五组可直接复现的查询（公告无需插件）：
 
 ```powershell
 .\scripts\run.ps1 list
+.\scripts\run.ps1 query announcement_query "keyword=图书馆"
 .\scripts\run.ps1 query library_query "name=Java"
 .\scripts\run.ps1 query canteen_query "date=2026-11-25" "meal=午餐"
 .\scripts\run.ps1 query activity_query "category=讲座" "date=2026-11-25"
@@ -114,7 +116,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 3. 在 `plugins.properties` 中写 `library_query.enabled=true`。
 4. 重启程序（本项目不做热加载），`--list` 出现 `library_query（图书查询）`，随后可 `--query library_query name=Java`。
 
-原理：启动时扫描插件目录 → `URLClassLoader` 加载 JAR（父加载器为核心类加载器）→ `ServiceLoader` 读取 `META-INF/services/com.opencampus.api.CampusService` → 实例化并注册到 `ServiceRegistry` → `ServiceDispatcher` 按服务 ID 调用。核心没有 `if (course)` 之类的分支，启用状态由配置注入调度器，插件自身不读配置。
+原理：启动时扫描插件目录 → `URLClassLoader` 加载 JAR（父加载器为核心类加载器）→ `ServiceLoader` 读取 `META-INF/services/com.opencampus.api.CampusService` → 实例化并注册到 `ServiceRegistry` → `ServiceDispatcher` 按服务 ID 调用。核心没有 `if (course)` 之类的分支，启用状态由配置注入调度器，插件自身不读配置。内置公告走同一注册与调度路径，只是不经过插件目录。
 
 **禁用与失败**：配置中禁用后服务不出现在目录中，按 ID 调用返回 `SERVICE_DISABLED`；JAR 缺失返回 `SERVICE_NOT_FOUND`；JAR 损坏、SPI 指向缺失类或主版本不符只记录一条诊断，其他插件继续加载；插件抛异常或返回违约结果统一转为 `PLUGIN_EXECUTION_FAILED`。
 
@@ -124,7 +126,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `announcement.enabled` | `true` | 内置公告开关（也可写 `announcement_query.enabled`；待接入后生效） |
+| `announcement.enabled` | `true` | 内置公告开关（也可写 `announcement_query.enabled`） |
 | `course_query.enabled` | `false` | 课程插件开关 |
 | `library_query.enabled` | `false` | 图书插件开关 |
 | `canteen_query.enabled` | `false` | 食堂插件开关 |
@@ -148,21 +150,22 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 | `ResultPrinterTest` | 6 | 条目/字段标签、未知字段、错误码、null 字段容错、目录渲染 |
 | `AnnouncementServiceTest` | 35 | 关键词、分类、交集、空条件、无匹配、错误参数、CSV 引号/日期/坏行、流关闭 |
 | `AnnouncementIntegrationTest` | 3 | 公告注册、调度及统一结果/错误契约 |
+| `MainBuiltinServiceTest` | 5 | 公告在 CLI 目录与查询中可用、配置别名生效、禁用时隐藏并返回 `SERVICE_DISABLED` |
 | `CourseServiceTest` / `CourseSpiTest` / `CourseJarIT` | 24 + 1 + 1 | 查询与边界、SPI 发现、隔离类加载器 |
 | `LibraryDataTest` / `LibraryServiceTest` | 4 + 5 | 数据校验、查询语义 |
 | `CanteenDataTest` / `CanteenServiceTest` | 6 + 5 | 数据校验、查询语义 |
 | `ActivityDataTest` / `ActivityServiceTest` | 5 + 5 | 数据校验、查询语义 |
 | `PluginIntegrationTest` / `PluginsIT` | 6 + 6 | 四 JAR 同时加载、禁用/缺失、坏 JAR 隔离、真实 CLI |
 
-合计 **162 项**（核心 94 + 课程 26 + 图书 9 + 食堂 11 + 活动 10 + 跨模块集成 12）。
+合计 **167 项**（核心 99 + 课程 26 + 图书 9 + 食堂 11 + 活动 10 + 跨模块集成 12）。
 
-实测（2026-12-07 复核，仓库根目录，Windows 11、Maven 3.9.16、JDK 25.0.4.1）：
+实测（2026-12-07，仓库根目录，Windows 11、Maven 3.9.16、JDK 25.0.4.1）：
 
 | 命令 | 结果 |
 |---|---|
-| `mvn -B clean verify` | 成功，8 个模块，162 项测试，Checkstyle 0 违规 |
+| `mvn -B clean verify` | 成功，8 个模块，167 项测试，Checkstyle 0 违规 |
 
-**正常、边界与失败、扩展接入分别验证什么**：正常行为核对条目与关键字段；边界/失败行为覆盖空参数、未知参数、null 值、非法日期、列数错误、重复 ID、引号未闭合、文件缺失、表头错误、插件禁用、JAR 损坏、SPI 缺失类、主版本不符、插件异常与结果违约；扩展接入由 `PluginsIT` 用四个真实 JAR 验证“放入目录即可用”，并验证禁用与缺失的差异。
+**正常、边界与失败、扩展接入分别验证什么**：正常行为核对条目与关键字段；边界/失败行为覆盖空参数、未知参数、null 值、非法日期、列数错误、重复 ID、引号未闭合、文件缺失、表头错误、服务禁用、JAR 损坏、SPI 缺失类、主版本不符、插件异常与结果违约；扩展接入由 `PluginsIT` 用四个真实 JAR 验证“放入目录即可用”，并验证禁用与缺失的差异。
 
 **一个可使测试失败的小错误（可现场演示）**：把 `CourseService` 的星期过滤 `day.isEmpty() || course.day().equals(day)` 改为只保留 `day.isEmpty()`，执行 `mvn -pl course-plugin -am test`，25 项中 2 项失败（`CourseServiceTest.dayAndIntersection`、`CourseSpiTest.discoversServiceThroughPublicContract`，断言均为 `expected: <2> but was: <0>`）；执行 `git checkout -- course-plugin/src/main/java/com/opencampus/plugin/course/CourseService.java` 恢复后，25 项全绿。公告侧另有同类演示：反转分类匹配后 35 项中 4 项失败，恢复后通过。
 
@@ -170,7 +173,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 **CI**：配置在 `.github/workflows/ci.yml`，Ubuntu + Temurin JDK 17 执行 `mvn -B clean verify` 并上传测试报告。**截至本文件撰写，GitHub Actions 尚无真实运行记录，不能声称 CI 已通过**；首次运行后应在此处补充实际运行链接。
 
-**发布**：`scripts/build-release.ps1` 执行构建、组装 `lib/` 与 `plugins/`、生成启动脚本、打 ZIP、解压到临时目录实际运行 `--list` 与课程查询、计算 SHA-256，并在仓库外 `release/RELEASE.md` 记录版本、提交、测试数、哈希与复验输出。当前结论为 `HOLD`，原因见[已知限制](#许可与已知限制)。
+**发布**：`scripts/build-release.ps1` 执行构建、组装 `lib/` 与 `plugins/`、生成启动脚本、打 ZIP、解压到临时目录实际运行 `--list` 与课程查询、计算 SHA-256，并在仓库外 `release/RELEASE.md` 记录版本、提交、测试数、哈希与复验输出。当前结论为 `HOLD`：公告已接入并可演示，但发行包尚未纳入四个插件，真实 CI 记录、最终 Tag 与发行 ZIP 仍未完成。
 
 ## 协作与贡献入口
 
@@ -186,6 +189,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 | 调度器加固 `afdb217` | PR #3 | 小组 | 已合并 |
 | 公告服务 `5b4aea7` | PR #4 | 吴诗祺 | 9 条意见，有条件通过 |
 | 空条件契约 `4a830c2` | PR #5 | 小组 | 已合并 |
+| 公告接入 `99c0e72` | 直接提交 | 吴诗祺（意见已闭环） | 已合并 |
 
 详细意见与处理：
 
@@ -205,9 +209,9 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 复核方式：把 `origin/feat/role-b-announcement-service` 检出到临时 worktree 只读审查，故障注入在临时副本执行，仓库与 B 的分支未改动。实测：B 分支 98 项通过；合并 `main` 后 126 项通过、Checkstyle 0 违规；合并仅 `README.md` 冲突。
 
-1. **P0** 公告服务未在 `Main.registerBuiltinServices` 注册，合并后 `--list` 不显示公告；需 D 在合并后补注册并加 CLI 级测试。
+1. **P0** 公告服务未在 `Main.registerBuiltinServices` 注册，合并后 `--list` 不显示公告。**已由 `99c0e72` 解决**：注册 `announcement_query`，默认启用，并新增 `MainBuiltinServiceTest` 5 项 CLI 级测试。
 2. **P0** B 基于旧版修改 `README.md`，与 main 的唯一冲突即此文件，且会覆盖 D 的更新；请 rebase 后只保留公告增量。
-3. **P1** 空条件语义依赖独立契约分支 `4a830c2`，合并顺序需先合契约分支或引用该条款。
+3. **P1** 空条件语义依赖独立契约分支 `4a830c2`，合并顺序需先合契约分支或引用该条款。**已由 PR #5 合入契约文档**。
 4. **P1** `campus-core/README.md` 的“98 项”是基线数字，合并后为 126 项，建议改为“基线 + 合并后”。
 5. **P2** `/announcements.csv` 位于 JAR 根，建议改包内路径（与 C 的第 5 条一并处理）。
 6. **P2** `invalid()` 在 `request == null` 时回填 `null` serviceId，建议在 README 注明。
@@ -221,24 +225,22 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 | 姓名/学号 | 本人实质改动及 Commit/PR | 审查他人的改动及结果 | 关键决策与 AI 核验 |
 |---|---|---|---|
-| A 胡城玮<br>2024302111372 | `campus-api` 8 个契约类型；`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`；核心基础 34 项测试；`docs/api-contract.md`。`363870c`…`014713a` 经本地合并进入 `main`；调度器加固 `afdb217`（PR #3） | 审查 C 的 `3e94c43`，提出 9 条契约与错误映射意见 | AI 辅助整理契约文档与测试。关键建议：把“未知参数策略”“空条件语义”“结果契约”写入契约而非硬编码进核心——已采用。核验方式：本地 `clean verify` + 逐条核对测试断言，结论以构建输出为准 |
+| A 胡城玮<br>2024302111372 | `campus-api` 8 个契约类型；`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`；核心基础 34 项测试；`docs/api-contract.md`；公告接入 `99c0e72`、`MainBuiltinServiceTest` 5 项、MIT 许可证。`363870c`…`014713a` 经本地合并进入 `main`；调度器加固 `afdb217`（PR #3） | 审查 C 的 `3e94c43`，提出 9 条契约与错误映射意见 | AI 辅助整理契约文档与测试。关键建议：把“未知参数策略”“空条件语义”“结果契约”写入契约而非硬编码进核心——已采用。核验方式：本地 `clean verify` + 逐条核对测试断言，结论以构建输出为准 |
 | B 王湛阳<br>2024302111396 | 公告模型、CSV 加载器、查询服务、5 条样例、35 项单元测试 + 3 项集成测试、`campus-core/README.md`。`5b4aea7`（PR #4） | **待补**：需本人审查一次他人改动并记录 | AI 辅助实现与测试。关键建议：空条件返回全部公告并在元信息中声明——已采用并由契约分支 `4a830c2` 裁定。核验方式：35 项测试 + 故障注入（4 项失败）+ D 的独立复核；语义仍需本人最终确认 |
 | C 翁政杰<br>2024302111359 | `course-plugin`（`3e94c43`，PR #1）；`library-plugin`、`canteen-plugin`、`activity-plugin`；`PluginsIT`、`prepare-plugins.ps1`、`run.ps1`；多插件与 CLI 合并适配（`4af7351`、`9352043`） | **待补**：需本人审查一次他人改动并记录 | AI 辅助实现插件与合并。关键建议：四个插件共用同一契约、不复制核心逻辑——已采用。核验方式：四 JAR 同时加载的集成测试与真实 CLI 查询，合并后重跑 `clean verify` |
-| D 吴诗祺<br>2024302111370 | `Main`、`CommandLineApp`、`PluginConfig`、`ResultPrinter`；`integration-tests` 6 项；Checkstyle、CI 配置、`build-release.ps1`、README。`30d62b9`…`22e4d04`、`5d32020` | 审查 B 的 `5b4aea7`，9 条意见，结论“有条件通过” | AI 辅助实现与文档。关键建议：把启停判断做成注入调度器的 `Predicate`，插件不读配置——已采用。核验方式：88/126/162 项实测、多组 CLI 场景、故障注入、发行包解压复验、worktree 只读复核 B 分支 |
+| D 吴诗祺<br>2024302111370 | `Main`、`CommandLineApp`、`PluginConfig`、`ResultPrinter`；`integration-tests` 6 项；Checkstyle、CI 配置、`build-release.ps1`、README；按任务书重做设计文档 `docs/OpenCampusHub.docx`。`30d62b9`…`22e4d04`、`5d32020`、`d493280` | 审查 B 的 `5b4aea7`，9 条意见，结论“有条件通过”；P0 已由 `99c0e72` 闭环 | AI 辅助实现与文档。关键建议：把启停判断做成注入调度器的 `Predicate`，插件不读配置——已采用。核验方式：88/126/167 项实测、多组 CLI 场景、故障注入、发行包解压复验、worktree 只读复核 B 分支 |
 
 ## 许可与已知限制
 
-**许可证**：尚未选定与添加，交付前需组内确认。建议 MIT（简洁，允许自由使用与修改）或 Apache-2.0（含专利授权）。选定后应在仓库根目录添加 `LICENSE` 并在本节说明理由。
+**许可证**：采用 MIT（见 [LICENSE](LICENSE)）。理由是教学演示项目、无专利诉求、希望被最大范围复用；若后续需要专利授权条款，可改为 Apache-2.0 并同步更新本节。
 
 **关键依赖的许可义务**：JUnit 5.11.4（EPL-2.0，测试作用域）、Maven 官方插件（Apache-2.0，构建期）、Checkstyle 10.21.4（LGPL-2.1，构建期）。三者均不随发行物分发；发行包只包含本项目编译产物与样例数据。
 
 **已知限制**：
 
-1. 公告服务已合入源码并通过 38 项测试，但 `Main.registerBuiltinServices` 尚未注册，`--list` 不显示 `announcement_query`。这是当前最主要的交付缺口。
-2. GitHub Actions 配置已提交，但**没有真实成功运行记录**；不能声称 CI 已通过。
-3. 本机只在 Windows 11 + JDK 25.0.4.1 下验证，JDK 17 运行环境与 Linux 未复测。
-4. `LICENSE` 未添加；`docs/OpenCampusHub.docx` 之外的设计材料以设计文档为准。
-5. 发行脚本目前只组装课程插件，四插件发行包与解压复验尚未完成，`RELEASE.md` 结论为 `HOLD`。
-6. `ResultItem.fields` 只有英文字段名，CLI 用硬编码映射显示中文标签，未知插件字段原样输出；契约中暂无标签字段。
-7. 系统为单进程、单用户、只读查询，无并发控制、无权限、无审计；数据为本地 CSV，不随日期自动滚动。
-8. B、C 对他人改动的审查记录仍待本人补齐。
+1. GitHub Actions 配置已提交，但**没有真实成功运行记录**；不能声称 CI 已通过。
+2. 本机只在 Windows 11 + JDK 25.0.4.1 下验证，JDK 17 运行环境与 Linux 未复测。
+3. 发行脚本目前只组装课程插件，四插件发行包与解压复验尚未完成，`release/RELEASE.md` 结论为 `HOLD`；最终 Tag 尚未打。
+4. `ResultItem.fields` 只有英文字段名，CLI 用硬编码映射显示中文标签，未知插件字段原样输出；契约中暂无标签字段。
+5. 系统为单进程、单用户、只读查询，无并发控制、无权限、无审计；数据为本地 CSV，不随日期自动滚动。
+6. B、C 对他人改动的审查记录仍待本人补齐。
