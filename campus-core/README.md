@@ -3,7 +3,7 @@
 公告服务位于 `com.opencampus.core.announcement`，是 `campus-core` 的内置基础能力，
 实现 `campus-api` 的 `CampusService`。服务 ID 为 `announcement_query`，API 版本为 `1.0`。
 当前已完成数据加载、查询和注册/调度集成测试，CLI 与配置框架已从 main 同步；
-公告服务在 `Main` 中的注册入口仍由成员 D 接入。
+公告服务已在 `Main.registerBuiltinServices` 中注册接入（2026-12-07），默认配置 `announcement.enabled=true`。
 
 ## 查询规则
 

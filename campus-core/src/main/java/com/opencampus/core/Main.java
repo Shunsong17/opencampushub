@@ -3,6 +3,7 @@ package com.opencampus.core;
 import com.opencampus.api.CampusService;
 import com.opencampus.api.QueryRequest;
 import com.opencampus.api.ServiceMetadata;
+import com.opencampus.core.announcement.AnnouncementService;
 import com.opencampus.core.cli.CommandLineApp;
 import com.opencampus.core.config.PluginConfig;
 import com.opencampus.core.dispatcher.ServiceDispatcher;
@@ -190,15 +191,20 @@ public final class Main {
     /**
      * 内置服务的接入点。
      *
-     * <p>公告查询属于核心内置能力（成员 B 负责），不经过插件目录；实现后在这里注册
-     * {@code announcement_query}，并遵守 {@link PluginConfig#isEnabled(String)}。
-     * 当前该类尚未提交，因此保持空实现——核心在只有插件的情况下也能完整运行。
+     * <p>公告查询属于核心内置能力，不经过插件目录，但启禁用与插件走同一条路径：始终注册，
+     * 由 {@link PluginConfig#isEnabled(String)} 决定是否出现在目录里；查询被禁用的服务时，
+     * 调度器统一返回 {@code SERVICE_DISABLED}。
      */
     private static void registerBuiltinServices(
             ServiceRegistry registry,
             PluginConfig config,
             List<String> diagnostics
     ) {
+        try {
+            registry.register(new AnnouncementService());
+        } catch (IllegalArgumentException exception) {
+            diagnostics.add("内置服务注册失败：" + describe(exception));
+        }
     }
 
     private static int runList(

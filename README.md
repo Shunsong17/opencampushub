@@ -10,7 +10,7 @@
 
 ## 当前状态
 
-2026-11-25 合并版本：保留 main 的交互式 CLI、配置、契约校验、公告源码、CI、Checkstyle 和发布脚本，接入角色 C 的课程、图书、食堂、活动四个插件。公告源码已经合入，但尚未在 Main 注册；下方旧验证数字与审查内容作为历史记录保留，本次多插件合并说明见下一节。
+2026-11-25 合并版本：保留 main 的交互式 CLI、配置、契约校验、公告源码、CI、Checkstyle 和发布脚本，接入角色 C 的课程、图书、食堂、活动四个插件。公告服务已于 2026-12-07 接入 `Main`（`announcement_query` 默认启用）；下方旧验证数字与审查内容作为历史记录保留，本次多插件合并说明见下一节。
 
 ### 四插件运行与合并说明
 
@@ -47,10 +47,10 @@
 
 | 已完成（main） | 待完成 |
 |---|---|
-| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、`course-plugin`、CLI/配置/展示层、`integration-tests`（6 项）、Checkstyle、CI 配置、发布脚本 | 公告服务接入（代码在 `5b4aea7`，已审查）、`docs/DESIGN.docx`、LICENSE、GitHub 上的真实 CI 运行记录、最终 Tag |
+| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置、发布脚本 | `docs/DESIGN.docx`、`LICENSE`、GitHub 上的真实 CI 运行记录、最终 Tag、`release/RELEASE.md` 与发行 ZIP |
 
-当前公告功能分支已同步 `main` @ `5d32020`，保留公告服务实现和 `5163f3f` 的评审修复。
-下文保留 main 的状态、贡献和审查记录；公告服务的 `Main` 注册接入仍待完成，分支同步不代表 PR 已合并。
+公告服务的接入已在 `main` 完成：`Main.registerBuiltinServices` 注册 `announcement_query`，默认配置 `announcement.enabled=true`，`--list` 可见、`--query announcement_query keyword=图书馆` 可查（见 `MainBuiltinServiceTest` 的 5 项测试）。
+下文保留 main 的状态、贡献和审查记录。
 
 ## 1. 用户、场景与范围
 
@@ -58,19 +58,21 @@
 
 **流程**：查看服务目录 → 选择服务并输入条件 → 核心查找并调用服务/插件 → 统一结果或可读错误 → CLI 展示。
 
-**做**：公告查询（核心内置，代码在 B 分支，待合并接入）、服务注册/发现/调度、一个可独立构建的课程查询插件、配置启禁用、CSV 样例数据与自动化测试、命令行交互。
+**做**：公告查询（核心内置，已接入 CLI）、服务注册/发现/调度、四个可独立构建的查询插件、配置启禁用、CSV 样例数据与自动化测试、命令行交互。
 
 **不做**：登录认证、真实教务系统/数据库/外部 API、Web 与移动端、插件市场、热加载。
 
 ## 2. 快速开始
 
-环境：JDK 17+（编译目标 `release 17`；本机验证用 JDK 25.0.4.1，**JDK 17 运行环境未复测**）、Maven 3.9+（验证用 3.9.16）。仓库根目录执行：
+环境：JDK 17+（编译目标 `release 17`；本次验证 JDK 21.0.12.1、Maven 3.9.11）。仓库根目录执行：
 
 ```bash
 mvn clean verify
 ```
 
-预期：`BUILD SUCCESS`，5 个模块；当前公告功能分支为 126 项测试，main 基线为 88 项，Checkstyle 0 违规。
+预期：`BUILD SUCCESS`，8 个模块，167 项测试，Checkstyle 0 违规。
+
+四插件的准备与运行以上文「四插件运行与合并说明」的脚本为准；下面的手工 classpath 示例以单个插件为例，便于理解。
 
 构建后可直接运行（不需要 IDE）。先准备插件目录与本地配置（两者都不入库）：
 
@@ -164,7 +166,7 @@ JDK 19+ 会按控制台代码页输出。若看到乱码，先执行 `chcp 65001
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `announcement.enabled` | `true` | 公告服务开关（成员 B 接入后生效；也可写成 `announcement_query.enabled`） |
+| `announcement.enabled` | `true` | 公告服务开关（内置服务，已接入 CLI；也可写成 `announcement_query.enabled`） |
 | `course_query.enabled` | `false` | 课程插件开关 |
 | `plugins.directory` | `plugins` | 插件 JAR 目录，相对路径以配置文件所在目录为基准 |
 
@@ -192,6 +194,7 @@ JDK 19+ 会按控制台代码页输出。若看到乱码，先执行 `chcp 65001
 | `PluginLoaderTest` | 6 | 空目录、真实 JAR 发现、坏插件隔离、损坏 JAR、重复关闭 |
 | `AnnouncementServiceTest` | 35 | 关键词、分类、交集、空条件、无匹配、错误参数、CSV 与数据读取失败及错误行号 |
 | `AnnouncementIntegrationTest` | 3 | 公告注册、调度及统一结果/错误契约 |
+| `MainBuiltinServiceTest` | 5 | 内置公告在 CLI 目录与查询中可用、配置别名生效、禁用时隐藏并返回 `SERVICE_DISABLED` |
 | `CommandLineAppTest` | 9 | 菜单、非法选项、EOF、目录只显示启用服务、参数输入、错误展示 |
 | `PluginConfigTest` | 7 | 启禁用、相对/绝对目录、非法布尔值、别名、BOM/反斜杠防御 |
 | `ResultPrinterTest` | 6 | 条目/字段标签、未知字段、错误码、null 字段容错、目录渲染 |
@@ -200,9 +203,9 @@ JDK 19+ 会按控制台代码页输出。若看到乱码，先执行 `chcp 65001
 | `CourseJarIT` | 1 | 真实 JAR + 隔离类加载器 |
 | `PluginIntegrationTest` | 6 | SPI 发现、启用目录与字段核对、禁用行为、坏 JAR 隔离、异常隔离、核心无课程专用代码 |
 
-当前公告功能分支合计 126 项（核心 94 + 插件 25 + 插件 JAR 集成 1 + 跨模块集成 6）。main 基线为 88 项（不含公告的 38 项测试）。
+**当前实测（2026-12-07，Maven 3.9.11 + JDK 21.0.12.1）**：8 个模块，167 项测试通过（核心 99 + 课程 25 + 课程 JAR 集成 1 + 图书 9 + 食堂 11 + 活动 10 + 跨模块集成 12），Checkstyle 0 违规。
 
-成员 B 的公告测试（`AnnouncementServiceTest` 35 + `AnnouncementIntegrationTest` 3）已包含在上表。D 审查时曾将公告分支与 main 临时合并实测：**126 项全部通过**（核心 94 + 插件 25 + 插件 JAR 1 + 跨模块集成 6），Checkstyle 0 违规。
+下面 2026-11-25 的 126 项 / 88 项记录是合并前的历史数据，保留备查。
 
 main 基线实测（仓库根目录，2026-11-25，Maven 3.9.16 + JDK 25.0.4.1，Windows 11）：
 
@@ -227,7 +230,7 @@ JDK 21.0.12.1 下完成完整 `clean verify`：5 个模块成功，126 项测试
 
 **CI**：`.github/workflows/ci.yml` 已提交，在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。**目前没有任何真实运行记录，不得声称 CI 已通过**；首次推送后用实际运行链接替换本句。
 
-**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。当前结论为 `HOLD`：公告服务尚未合并接入，验收表中"默认显示公告基础服务""查询图书馆公告"两条还不能演示。
+**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。当前结论仍为 `HOLD`：公告服务已接入并可演示（`--list` 出现 `announcement_query`，`--query announcement_query keyword=图书馆` 返回 A002），但 `docs/DESIGN.docx`、`LICENSE`、真实 CI 运行记录和最终 Tag 尚未完成。
 
 ## 5. 协作
 
