@@ -47,7 +47,9 @@
 
 | 已完成（main） | 待完成 |
 |---|---|
-| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置与运行记录、发布脚本、`docs/DESIGN.docx`、`LICENSE`（MIT） | 最终 Tag、`release/RELEASE.md` 与发行 ZIP |
+| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、四个插件、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置与运行记录、发布脚本、`docs/DESIGN.docx`、`LICENSE`（MIT）、Tag `v0.1.0`、仓库外 `release/RELEASE.md` 与发行 ZIP | 无 |
+
+发行物：`release/opencampus-hub-0.1.0.zip`，解压后 `run.bat`（或 `sh run.sh`）即可启动，默认启用公告与四个插件；SHA-256、复验命令与输出记录在同目录 `RELEASE.md`。重新生成只需在仓库根目录执行 `scripts\build-release.ps1`。
 
 公告服务的接入已在 `main` 完成：`Main.registerBuiltinServices` 注册 `announcement_query`，默认配置 `announcement.enabled=true`，`--list` 可见、`--query announcement_query keyword=图书馆` 可查（见 `MainBuiltinServiceTest` 的 5 项测试）。
 下文保留 main 的状态、贡献和审查记录。
