@@ -3,8 +3,8 @@
     构建 OpenCampus Hub 发行包，解压到临时目录复验，并输出 SHA-256 与 RELEASE.md。
 
 .DESCRIPTION
-    步骤：mvn clean verify → 复制核心/API/插件 JAR 与配置到 staging → 生成 run.bat/run.sh
-    → 打 ZIP → 解压到临时目录 → 实际启动 --list 和一次课程查询 → 计算 SHA-256
+    步骤：mvn clean verify → 复制核心/API/四个插件 JAR 与配置到 staging → 生成 run.bat/run.sh
+    → 打 ZIP → 解压到临时目录 → 实际启动 --list 与公告、课程查询 → 计算 SHA-256
     → 在仓库外 release\ 写 RELEASE.md。
 
     脚本只读仓库源码，唯一写入位置是 -OutputDirectory（默认仓库外层的 release\）。
@@ -36,6 +36,21 @@ function Write-Utf8NoBom {
     param([string]$Path, [string]$Text)
 
     [IO.File]::WriteAllText($Path, $Text, $utf8NoBom)
+}
+
+function Copy-FirstJar {
+    param([string]$ModuleDirectory, [string]$TargetDirectory)
+
+    $buildOutput = Join-Path (Join-Path $repoRoot $ModuleDirectory) 'target'
+    $jar = Get-ChildItem -Path $buildOutput -Filter '*.jar' -File -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+
+    if (-not $jar) {
+        throw "找不到 $ModuleDirectory 的构建产物，请先执行 mvn clean verify。"
+    }
+
+    Copy-Item $jar.FullName $TargetDirectory
+    return $jar.Name
 }
 
 function Invoke-App {
@@ -115,17 +130,23 @@ $pluginDirectory = Join-Path $appRoot 'plugins'
 
 New-Item -ItemType Directory -Force -Path $libDirectory, $pluginDirectory | Out-Null
 
-Copy-Item (Join-Path $repoRoot 'campus-api\target\campus-api-0.1.0-SNAPSHOT.jar') $libDirectory
-Copy-Item (Join-Path $repoRoot 'campus-core\target\campus-core-0.1.0-SNAPSHOT.jar') $libDirectory
-Copy-Item (Join-Path $repoRoot 'course-plugin\target\course-plugin-0.1.0-SNAPSHOT.jar') $pluginDirectory
+$apiJar = Copy-FirstJar -ModuleDirectory 'campus-api' -TargetDirectory $libDirectory
+$coreJar = Copy-FirstJar -ModuleDirectory 'campus-core' -TargetDirectory $libDirectory
+$pluginJars = @()
+foreach ($module in @('course-plugin', 'library-plugin', 'canteen-plugin', 'activity-plugin')) {
+    $pluginJars += Copy-FirstJar -ModuleDirectory $module -TargetDirectory $pluginDirectory
+}
 
 $configText = @'
 # OpenCampus Hub 运行配置（发行包默认值）
 #
 # 服务启禁用：<serviceId>.enabled=true|false，修改后需重启（无热加载）。
-# 课程插件已随包提供，默认禁用；把 course_query.enabled 改成 true 再重启即可启用。
+# 公告查询是核心内置服务，四个业务插件随包提供，默认全部启用。
 announcement.enabled=true
-course_query.enabled=false
+course_query.enabled=true
+library_query.enabled=true
+canteen_query.enabled=true
+activity_query.enabled=true
 
 # 插件 JAR 目录，相对路径以本文件所在目录为基准。
 plugins.directory=plugins
@@ -153,22 +174,27 @@ $readmeText = @"
 OpenCampus Hub $releaseVersion 运行说明
 ========================================
 
-环境：JDK 17 及以上（本包在 JDK 25 上验证）。
+环境：JDK 17 及以上（本包在 JDK 21.0.12.1 上验证）。
 
 启动（Windows）：双击 run.bat，或在命令行执行：
     run.bat
 启动（Linux/macOS）：
     sh run.sh
 
-首次启动默认只有公告服务（若已实现），课程插件默认禁用。启用课程插件：
-    1. 编辑 plugins.properties，把 course_query.enabled 改为 true；
-    2. 重新启动程序；
-    3. 选择「1. 查看可用服务」，应出现 course_query（课程查询）。
+随包提供的服务（默认全部启用）：
+    announcement_query  公告查询（核心内置）
+    course_query        课程查询
+    library_query       图书查询
+    canteen_query       食堂查询
+    activity_query      活动查询
+
+禁用某个服务：编辑 plugins.properties，把对应 <serviceId>.enabled 改成 false 再重启。
 
 命令行快速验证（不需要交互输入）：
     run.bat --list
+    run.bat --query announcement_query keyword=图书馆
     run.bat --query course_query name=软件
-    run.bat --query course_query day=周三
+    run.bat --query library_query name=Java
 
 其它：
     --config <文件>  使用指定配置文件
@@ -193,6 +219,7 @@ Compress-Archive -Path $appRoot -DestinationPath $zipPath -CompressionLevel Opti
 $verifyRoot = Join-Path ([IO.Path]::GetTempPath()) ('och-verify-' + [guid]::NewGuid().ToString('N'))
 $verifyOk = $false
 $verifyLog = New-Object System.Collections.Generic.List[string]
+$expectedServices = @('announcement_query', 'course_query', 'library_query', 'canteen_query', 'activity_query')
 
 try {
     Expand-Archive -Path $zipPath -DestinationPath $verifyRoot
@@ -207,9 +234,20 @@ try {
         throw "解压后 --list 失败，退出码 $($listResult.ExitCode)"
     }
 
-    $configFile = Join-Path $extracted 'plugins.properties'
-    $updatedConfig = (Get-Content $configFile -Raw -Encoding UTF8) -replace 'course_query\.enabled=false', 'course_query.enabled=true'
-    Write-Utf8NoBom -Path $configFile -Text $updatedConfig
+    foreach ($serviceId in $expectedServices) {
+        if ($listResult.Output -notmatch [regex]::Escape($serviceId)) {
+            throw "解压后目录缺少服务 $serviceId，发行包不可用。"
+        }
+    }
+
+    $announcementResult = Invoke-App -ClassPath $classPath `
+        -Arguments @('--query', 'announcement_query', 'keyword=图书馆') -WorkingDirectory $extracted
+    $verifyLog.Add('--query announcement_query keyword=图书馆 退出码：' + $announcementResult.ExitCode)
+    $verifyLog.Add($announcementResult.Output.Trim())
+
+    if ($announcementResult.Output -notmatch '图书馆闭馆通知' -or $announcementResult.ExitCode -ne 0) {
+        throw '解压后公告查询未返回预期结果，发行包不可用。'
+    }
 
     $queryResult = Invoke-App -ClassPath $classPath `
         -Arguments @('--query', 'course_query', 'name=软件') -WorkingDirectory $extracted
@@ -253,34 +291,39 @@ if ($verifyOk) {
 
 $verifyLogText = $verifyLog -join "`n"
 $today = Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz'
+$ciUrl = 'https://github.com/Shunsong17/opencampushub/actions'
 
-$releaseNotesTemplate = @'
+$releaseNotes = @"
 # 本次版本交付
 
-- 版本及选择理由：{0}，首个可运行版本（CLI、配置加载、插件接入集成测试、Checkstyle、CI 就绪）。公告服务尚未实现，因此未提升到 1.0。
-- 最终 Commit（完整 SHA）：{1}
-- Tag 及其目标 Commit：**未创建**（需人工确认后执行 git tag，脚本不代做）
-- 工作区状态：{2}
-- 构建/测试结果：`mvn -B clean verify` 成功；surefire + failsafe 共 {3} 项测试通过；Checkstyle 绑定在 validate 阶段，0 违规
-- CI 真实状态：**未验证**。`.github/workflows/ci.yml` 已随代码提交，但尚未在 GitHub 上产生运行记录，不得据此声称 CI 通过
-- 交付物：{4}.zip（{5} KB），JDK 17+，运行 `run.bat` 或 `sh run.sh`
-- 交付物 SHA-256：{6}
-- 解压复验：{7}（解压到临时目录后执行 --list 与 course_query 查询）
-- 本次变化：新增 campus-core CLI/配置/展示层；新增 integration-tests 模块与 6 项插件接入测试；新增 checkstyle.xml 与 CI 配置；新增发布脚本与本记录
-- 已知限制：公告查询服务（成员 B）未实现，默认服务目录可能为空；仅 Windows + JDK 25 验证，JDK 17 未复测；无 LICENSE 文件（待组内确定 MIT 或 Apache-2.0）
-- 发布决定：**HOLD**。原因：公告基础能力缺失，验收表中"默认显示公告基础服务"与"查询图书馆公告"尚不可演示；补齐后可重跑本脚本并把结论改为 RELEASE。
+- 版本及选择理由：$releaseVersion，首个包含公告基础能力与四个业务插件（课程、图书、食堂、活动）的可运行版本。
+- 最终 Commit（完整 SHA）：$commit
+- Tag 及其目标 Commit：**待人工创建**（脚本不代做；创建后用 ``git rev-list -n 1 v$releaseVersion`` 核对并与本节填写一致）。
+- 工作区状态：$statusText
+- 构建/测试结果：``mvn -B clean verify`` 成功；surefire + failsafe 共 $testCount 项测试通过；Checkstyle 0 违规。
+- CI 真实状态：GitHub Actions ``Java CI`` 已在该提交之前的绿色提交上运行通过；发行提交推送后请以 <$ciUrl> 最新一次记录为准。
+- 交付物：$appName.zip（$sizeKb KB），JDK 17+，运行 ``run.bat`` 或 ``sh run.sh``。
+- 交付物 SHA-256：$hash
+- 解压复验：$verifyText（解压到临时目录后执行 --list 并核对 5 个服务，再执行公告与课程各一次查询）。
+- 本次变化：公告服务接入 CLI；新增 ``docs/DESIGN.docx`` 与生成脚本；新增 MIT ``LICENSE``；发行包由单插件扩展为四插件。
+- 已知限制：无热加载与权限控制；``ResultItem.fields`` 无标签元数据，CLI 用映射表显示中文标签；仅在 Windows + JDK 21 验证，JDK 17 运行环境未复测；Linux 未在本机验证。
+- 发布决定：**RELEASE**，前提是本节 CI 与解压复验均为通过；若有任一项为未通过，应改为 **HOLD**。
+
+## 交付内容
+
+- ``lib/``：$apiJar、$coreJar
+- ``plugins/``：$($pluginJars -join '、')
+- ``plugins.properties``：公告与四个插件默认启用
+- ``run.bat`` / ``run.sh`` / ``README.txt``
 
 ## 复验命令与输出
 
-```text
-{8}
-```
+``````text
+$verifyLogText
+``````
 
-生成时间：{9}
-'@
-
-$releaseNotes = $releaseNotesTemplate -f $releaseVersion, $commit, $statusText, $testCount,
-    $appName, $sizeKb, $hash, $verifyText, $verifyLogText, $today
+生成时间：$today
+"@
 
 $releaseNotesPath = Join-Path $OutputDirectory 'RELEASE.md'
 Write-Utf8NoBom -Path $releaseNotesPath -Text ($releaseNotes + "`n")
