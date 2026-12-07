@@ -6,7 +6,7 @@
 - 系统设计文档：[docs/OpenCampusHub.docx](docs/OpenCampusHub.docx)
 - 公共契约补充：[docs/api-contract.md](docs/api-contract.md)
 - 许可证：[LICENSE](LICENSE)（MIT）
-- 交付物与运行记录（仓库外）：`../release/RELEASE.md`
+- 发行物：`release/opencampus-hub-0.1.0.zip`（仓库外），SHA-256 与复验记录见 `release/RELEASE.md`
 
 ## 用户、场景与范围
 
@@ -172,9 +172,9 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 **基础检查**：Checkstyle 配置在根目录 `checkstyle.xml`，绑定 `validate` 阶段，`mvn clean verify` 与 `mvn checkstyle:check` 都会执行，范围为各模块 `src/main/java`（测试源码不参与）。规则只收录误报少的项：文件末尾换行、行宽 120、Tab、行尾空白、通配/多余/未使用导入、必须写花括号、一行一条语句、空白与空行规范。当前 0 违规。
 
-**CI**：`.github/workflows/ci.yml` 在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。记录中 `6f504bc` 的一次运行（Java CI #11）成功，耗时约 23 秒：<https://github.com/Shunsong17/opencampushub/actions/runs/47768263287>。之后又有 `06c16b3`、`bc65954` 两个提交，以 Actions 页面最新一次绿色运行为准；README 不重复声明未经验证的运行。
+**CI**：`.github/workflows/ci.yml` 在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。记录中 `6f504bc` 的一次运行（Java CI #11）成功，耗时约 23 秒：<https://github.com/Shunsong17/opencampushub/actions/runs/47768263287>。之后又有 `06c16b3`、`bc65954`、`c9f1508` 三个提交，以 Actions 页面最新一次绿色运行为准；README 不重复声明未经验证的运行。
 
-**发布**：`scripts/build-release.ps1` 执行 `mvn clean verify` → 组装 `lib/`、`plugins/`（四个插件）、`plugins.properties`、启动脚本 → 打 ZIP → 解压到临时目录实际启动 `--list`、核对 5 个服务并执行公告与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。发布结论以 `release/RELEASE.md` 为准：CI 与解压复验同时通过才记 `RELEASE`，否则记 `HOLD`。当前 `RELEASE.md` 仍是 2026-11-25 的旧记录（88 项、单插件发行、结论 HOLD），尚未随四插件脚本重跑，交付前需更新。
+**发布**：`scripts/build-release.ps1` 执行 `mvn clean verify` → 组装 `lib/`、`plugins/`（四个插件）、`plugins.properties`、启动脚本 → 打 ZIP → 解压到临时目录实际启动 `--list`、核对 5 个服务并执行公告与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。发行物位于 `release/opencampus-hub-0.1.0.zip`，解压后运行 `run.bat`（或 `sh run.sh`）即可启动，默认启用公告与四个插件；SHA-256、复验命令与输出见同目录 `RELEASE.md`。发布结论以该文件为准：CI 与解压复验同时通过才记 `RELEASE`，否则记 `HOLD`。
 
 ## 协作与贡献入口
 
@@ -192,6 +192,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 | 空条件契约 `4a830c2` | PR #5 | 小组 | 已合并 |
 | 公告接入 `99c0e72` | 直接提交 | 吴诗祺（意见已闭环） | 已合并 |
 | 四插件发行脚本 `06c16b3`、`bc65954` | 直接提交 | 小组自检 | 已合并，tag `v0.1.0` 指向 `bc65954` |
+| 交付标记 `c9f1508` | 直接提交 | 小组自检 | 已合并 |
 
 详细意见与处理：
 
@@ -227,7 +228,7 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 | 姓名/学号 | 本人实质改动及 Commit/PR | 审查他人的改动及结果 | 关键决策与 AI 核验 |
 |---|---|---|---|
-| A 胡城玮<br>2024302111372 | `campus-api` 8 个契约类型；`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`；核心基础 34 项测试；`docs/api-contract.md`；公告接入 `99c0e72`（`MainBuiltinServiceTest` 5 项）；MIT 许可证；四插件发行脚本与 CI 记录 `06c16b3`、`bc65954`、tag `v0.1.0`。`363870c`…`014713a` 经本地合并进入 `main`；调度器加固 `afdb217`（PR #3） | 审查 C 的 `3e94c43`，提出 9 条契约与错误映射意见 | AI 辅助整理契约文档与测试。关键建议：把“未知参数策略”“空条件语义”“结果契约”写入契约而非硬编码进核心——已采用。核验方式：本地 `clean verify` + 逐条核对测试断言，结论以构建输出为准 |
+| A 胡城玮<br>2024302111372 | `campus-api` 8 个契约类型；`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`；核心基础 34 项测试；`docs/api-contract.md`；公告接入 `99c0e72`（`MainBuiltinServiceTest` 5 项）；MIT 许可证；四插件发行脚本与 CI 记录 `06c16b3`、`bc65954`、交付标记 `c9f1508`，tag `v0.1.0`。`363870c`…`014713a` 经本地合并进入 `main`；调度器加固 `afdb217`（PR #3） | 审查 C 的 `3e94c43`，提出 9 条契约与错误映射意见 | AI 辅助整理契约文档与测试。关键建议：把“未知参数策略”“空条件语义”“结果契约”写入契约而非硬编码进核心——已采用。核验方式：本地 `clean verify` + 逐条核对测试断言，结论以构建输出为准 |
 | B 王湛阳<br>2024302111396 | 公告模型、CSV 加载器、查询服务、5 条样例、35 项单元测试 + 3 项集成测试、`campus-core/README.md`。`5b4aea7`（PR #4） | **待补**：需本人审查一次他人改动并记录 | AI 辅助实现与测试。关键建议：空条件返回全部公告并在元信息中声明——已采用并由契约分支 `4a830c2` 裁定。核验方式：35 项测试 + 故障注入（4 项失败）+ D 的独立复核；语义仍需本人最终确认 |
 | C 翁政杰<br>2024302111359 | `course-plugin`（`3e94c43`，PR #1）；`library-plugin`、`canteen-plugin`、`activity-plugin`；`PluginsIT`、`prepare-plugins.ps1`、`run.ps1`；多插件与 CLI 合并适配（`4af7351`、`9352043`） | **待补**：需本人审查一次他人改动并记录 | AI 辅助实现插件与合并。关键建议：四个插件共用同一契约、不复制核心逻辑——已采用。核验方式：四 JAR 同时加载的集成测试与真实 CLI 查询，合并后重跑 `clean verify` |
 | D 吴诗祺<br>2024302111370 | `Main`、`CommandLineApp`、`PluginConfig`、`ResultPrinter`；`integration-tests` 6 项；Checkstyle、CI 配置、`build-release.ps1`、README；按任务书重做设计文档 `docs/OpenCampusHub.docx`。`30d62b9`…`22e4d04`、`5d32020`、`d493280` | 审查 B 的 `5b4aea7`，9 条意见，结论“有条件通过”；P0 已由 `99c0e72` 闭环 | AI 辅助实现与文档。关键建议：把启停判断做成注入调度器的 `Predicate`，插件不读配置——已采用。核验方式：88/126/167 项实测、多组 CLI 场景、故障注入、发行包解压复验、worktree 只读复核 B 分支 |
@@ -240,9 +241,9 @@ Windows 中文控制台若出现乱码，先执行 `chcp 65001`；用管道重�
 
 **已知限制**：
 
-1. 最近一次 CI 记录是 `6f504bc`（#11 成功）；之后的 `06c16b3`、`bc65954` 以 Actions 页面为准，README 不声称已通过。
+1. 最近一次 CI 记录是 `6f504bc`（#11 成功）；之后的 `06c16b3`、`bc65954`、`c9f1508` 以 Actions 页面为准，README 不声称已通过。
 2. 本机手动验证使用 JDK 25，JDK 17 仅由 CI 覆盖，未在本地手动复测。
-3. `release/RELEASE.md` 仍是旧记录（88 项、单插件发行、HOLD），未随四插件脚本重跑；tag `v0.1.0` 已指向 `bc65954`，但发行 ZIP 与哈希需重新生成后记录。
+3. 发行包与 `release/RELEASE.md` 需在每次交付前重跑脚本刷新；README 不重复记录 SHA-256，以该文件为准。
 4. `ResultItem.fields` 只有英文字段名，CLI 用硬编码映射显示中文标签，未知插件字段原样输出；契约中暂无标签字段。
 5. 系统为单进程、单用户、只读查询，无并发控制、无权限、无审计；数据为本地 CSV，不随日期自动滚动。
 6. B、C 对他人改动的审查记录仍待本人补齐。
