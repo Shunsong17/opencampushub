@@ -47,7 +47,7 @@
 
 | 已完成（main） | 待完成 |
 |---|---|
-| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置、发布脚本 | `docs/DESIGN.docx`、`LICENSE`、GitHub 上的真实 CI 运行记录、最终 Tag、`release/RELEASE.md` 与发行 ZIP |
+| `campus-api` 契约、`ServiceRegistry`、`ServiceDispatcher`、`PluginLoader`、公告服务（已接入 CLI）、`course-plugin`、CLI/配置/展示层、`integration-tests`（12 项）、Checkstyle、CI 配置、发布脚本、`docs/DESIGN.docx`、`LICENSE`（MIT） | GitHub 上的真实 CI 运行记录、最终 Tag、`release/RELEASE.md` 与发行 ZIP |
 
 公告服务的接入已在 `main` 完成：`Main.registerBuiltinServices` 注册 `announcement_query`，默认配置 `announcement.enabled=true`，`--list` 可见、`--query announcement_query keyword=图书馆` 可查（见 `MainBuiltinServiceTest` 的 5 项测试）。
 下文保留 main 的状态、贡献和审查记录。
@@ -155,7 +155,7 @@ JDK 19+ 会按控制台代码页输出。若看到乱码，先执行 `chcp 65001
 | `campus-core` | 注册中心、调度器、SPI 插件加载、内置公告查询、配置、CLI、展示 | `campus-api` |
 | `course-plugin` | 课程查询插件，可独立构建 | 仅 `campus-api` |
 | `integration-tests` | 跨模块插件接入测试（真实 JAR + 真实核心 + CLI） | `campus-api`、`campus-core`（test） |
-| `scripts/` | 发行包构建与解压复验脚本 | — |
+| `scripts/` | 发行包构建、解压复验与设计文档生成（`build_design_doc.py`） | — |
 
 插件只依赖公开 API，不得引用 `campus-core` 内部类——`CourseJarIT` 用隔离类加载器断言 `com.opencampus.core.plugin.PluginLoader` 不可见，`PluginIntegrationTest` 还会扫描核心源码，确认没有引用插件包或插件类。
 
@@ -230,7 +230,7 @@ JDK 21.0.12.1 下完成完整 `clean verify`：5 个模块成功，126 项测试
 
 **CI**：`.github/workflows/ci.yml` 已提交，在 Ubuntu + Temurin JDK 17 上执行 `mvn -B clean verify` 并上传测试报告。**目前没有任何真实运行记录，不得声称 CI 已通过**；首次推送后用实际运行链接替换本句。
 
-**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。当前结论仍为 `HOLD`：公告服务已接入并可演示（`--list` 出现 `announcement_query`，`--query announcement_query keyword=图书馆` 返回 A002），但 `docs/DESIGN.docx`、`LICENSE`、真实 CI 运行记录和最终 Tag 尚未完成。
+**发布脚本**：`scripts/build-release.ps1`（Windows PowerShell 5.1+）执行 `mvn clean verify` → 组装 `lib/`、`plugins/`、`plugins.properties`、`run.bat`、`run.sh` → 打 ZIP → 解压到临时目录实际启动 `--list` 与课程查询 → 计算 SHA-256 → 在**仓库外** `release/RELEASE.md` 记录版本、Commit、测试数、哈希与复验输出。当前结论仍为 `HOLD`：公告服务已接入并可演示（`--list` 出现 `announcement_query`，`--query announcement_query keyword=图书馆` 返回 A002），设计文档与 LICENSE 已完成，但真实 CI 运行记录、最终 Tag 与发行 ZIP 尚未完成。
 
 ## 5. 协作
 
@@ -283,6 +283,6 @@ JDK 21.0.12.1 下完成完整 `clean verify`：5 个模块成功，126 项测试
 
 ## 7. 许可与限制
 
-- **LICENSE 未添加**，交付前必须选定。建议 MIT（简洁）或 Apache-2.0（含专利授权），组内确认后写入。
+- **许可证**：采用 MIT（见 `LICENSE`）。理由是教学演示项目、无专利诉求、希望被最大范围复用；若后续需要专利授权条款，可改为 Apache-2.0 并同步更新本节。
 - 依赖：JUnit 5.11.4（EPL-2.0，测试作用域）、Maven 官方插件与 Checkstyle 10.21.4（Apache-2.0 / LGPL-2.1，构建期），均不随发行物分发。
-- 限制：公告服务已审查但未合并接入；设计文档未完成；`ResultItem.fields` 只有英文字段名，CLI 用映射表显示中文标签，未知插件字段原样输出；仅 Windows + JDK 25 验证，JDK 17 与 Linux 未在本机复测（CI 首次运行后补充）；纯本地 CSV，无数据库、无并发与权限控制；发布脚本依赖 Windows PowerShell，CI 不构建发行包。
+- 限制：`ResultItem.fields` 只有英文字段名，CLI 用映射表显示中文标签，未知插件字段原样输出；仅 Windows + JDK 21 验证，JDK 17 与 Linux 未在本机复测（CI 首次运行后补充）；纯本地 CSV，无数据库、无并发与权限控制；发布脚本依赖 Windows PowerShell，CI 不构建发行包。
