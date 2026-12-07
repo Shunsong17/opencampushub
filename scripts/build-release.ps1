@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     构建 OpenCampus Hub 发行包，解压到临时目录复验，并输出 SHA-256 与 RELEASE.md。
 
@@ -41,8 +41,8 @@ function Write-Utf8NoBom {
 function Copy-FirstJar {
     param([string]$ModuleDirectory, [string]$TargetDirectory)
 
-    $jar = Get-ChildItem -Path (Join-Path $repoRoot $ModuleDirectory) -Filter '*.jar' |
-        Where-Object { $_.DirectoryName -match '\\target$' } |
+    $buildOutput = Join-Path (Join-Path $repoRoot $ModuleDirectory) 'target'
+    $jar = Get-ChildItem -Path $buildOutput -Filter '*.jar' -File -ErrorAction SilentlyContinue |
         Select-Object -First 1
 
     if (-not $jar) {
