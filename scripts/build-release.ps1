@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     构建 OpenCampus Hub 发行包，解压到临时目录复验，并输出 SHA-256 与 RELEASE.md。
 
